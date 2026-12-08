@@ -11,10 +11,10 @@ up. The jobs that manage the robots live in
 | | |
 |---|---|
 | Provider | DigitalOcean, droplet |
-| Name | `vpn` |
+| Name | `cloud` |
 | Size | 1 vCPU, 512 MB, the smallest; Headscale needs a few tens of MB |
 | Image | Ubuntu 24.04 LTS |
-| Public name | `vpn.robotont.eu` |
+| Public name | `cloud.robotont.eu` |
 | Runs | Headscale, with its own HTTPS certificate from Let's Encrypt |
 | Open ports | 22 (ssh), 443 (Headscale) |
 
@@ -42,14 +42,14 @@ In the DigitalOcean zone, one record:
 
 | Type | Name | Value |
 |---|---|---|
-| A | `vpn` | the droplet's public address |
+| A | `cloud` | the droplet's public address |
 
 Until the nameservers have changed, the droplet can be tested by its public address.
 
 ## 2. Create the droplet
 
 In DigitalOcean: Create, Droplets. Region close to Estonia (Amsterdam or Frankfurt), Ubuntu
-24.04, the smallest size, your ssh key as the login, hostname `vpn`.
+24.04, the smallest size, your ssh key as the login, hostname `cloud`.
 
 Steps 3 to 5 below are what `setup.sh` does. Paste the content of `cloud-init.yaml` into the
 "User data" field when creating the droplet, and they run by themselves at the first boot; or
@@ -112,11 +112,11 @@ sudo install -m 0644 -o root -g root headscale/config.yaml /etc/headscale/config
 sudo systemctl enable --now headscale
 ```
 
-Headscale asks Let's Encrypt for the certificate of `vpn.robotont.eu` by itself, on port 443,
+Headscale asks Let's Encrypt for the certificate of `cloud.robotont.eu` by itself, on port 443,
 as soon as the name resolves to the droplet. Check:
 
 ```
-curl https://vpn.robotont.eu/health
+curl https://cloud.robotont.eu/health
 ```
 
 The answer is `{"status":"pass"}`.
@@ -146,7 +146,7 @@ else.
 On the device, with the Tailscale client installed:
 
 ```
-sudo tailscale up --login-server https://vpn.robotont.eu --authkey <key>
+sudo tailscale up --login-server https://cloud.robotont.eu --authkey <key>
 ```
 
 Devices then reach each other by name: `ping robotont-7` works from any network.

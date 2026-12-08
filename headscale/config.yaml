@@ -1,8 +1,8 @@
-# Headscale on the droplet vpn.robotont.eu: the VPN control server of the fleet.
+# Headscale on the droplet cloud.robotont.eu: the VPN control server of the fleet.
 # Copy to /etc/headscale/config.yaml and restart headscale (README, step 5).
 # Settings that differ from the package default are marked "<-".
 ---
-server_url: https://vpn.robotont.eu              # <-
+server_url: https://cloud.robotont.eu              # <-
 listen_addr: 0.0.0.0:443                         # <- HTTPS served by Headscale itself
 metrics_listen_addr: 127.0.0.1:9090
 grpc_listen_addr: 127.0.0.1:50443
@@ -60,7 +60,7 @@ database:
 # The certificate from Let's Encrypt, obtained and renewed by Headscale on port 443.
 acme_url: https://acme-v02.api.letsencrypt.org/directory
 acme_email: ""                                   # <- an address that gets the expiry mails
-tls_letsencrypt_hostname: vpn.robotont.eu        # <-
+tls_letsencrypt_hostname: cloud.robotont.eu        # <-
 tls_letsencrypt_cache_dir: /var/lib/headscale/cache
 tls_letsencrypt_challenge_type: TLS-ALPN-01      # <- on 443; port 80 stays closed
 tls_letsencrypt_listen: ":http"
