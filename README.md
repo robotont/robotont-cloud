@@ -57,12 +57,13 @@ run the script on an existing droplet:
 
 ```
 ssh root@<droplet>
-curl -fsSL https://raw.githubusercontent.com/robotont/robotont-cloud/main/setup.sh | ADMIN_USER=leonid bash
+curl -fsSL https://raw.githubusercontent.com/robotont/robotont-cloud/main/setup.sh | ADMIN_PASSWORD=<password> bash
 ```
 
-`ADMIN_USER` creates that login with root's ssh keys, sudo without a password and the
-`headscale` group, so that root is not needed afterwards. The script can be run again at any
-time; it only changes what differs.
+The script creates the login `robotont` with root's ssh keys, in the `sudo` and `headscale`
+groups, and gives it that password for sudo. From then on, work as `robotont`: ssh with your
+key, `sudo` with the password; root is not used. The script can be run again at any time; it
+only changes what differs.
 
 ## 3. Firewall
 
@@ -120,15 +121,10 @@ curl https://vpn.robotont.eu/health
 
 The answer is `{"status":"pass"}`.
 
-### Administer without sudo
+### Administer
 
-The command line talks to a socket owned by the `headscale` group. An administrator is a
-member of that group, nothing more:
-
-```
-sudo usermod -aG headscale <login>      # log out and in again
-headscale users list
-```
+The Headscale command line talks to a socket owned by the `headscale` group; the login
+`robotont` is a member, so `headscale users list` works without sudo.
 
 ## 6. Users and keys
 

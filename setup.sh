@@ -5,11 +5,13 @@
 # the config is then downloaded from the same place). Safe to run again: every step checks
 # what is there first.
 #
-#   ADMIN_USER=leonid ./setup.sh    also creates that login with root's ssh keys, sudo and the
-#                                   headscale group, so that root is not needed afterwards
+#   ADMIN_PASSWORD=... ./setup.sh   sets the sudo password of the login "robotont", which the script
+#                                   creates with root's ssh keys, sudo and the headscale group, so
+#                                   that root is not used afterwards (ssh by key only, sudo by password)
 set -euo pipefail
 
 HEADSCALE_VERSION="${HEADSCALE_VERSION:-0.29.8}"
+ADMIN_USER="${ADMIN_USER:-robotont}"
 REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/robotont/robotont-cloud/main}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 export DEBIAN_FRONTEND=noninteractive
@@ -58,17 +60,19 @@ systemctl restart headscale
 sleep 2
 say "headscale: $(systemctl is-active headscale)"
 
-# --- 5. an administrator who is not root ---------------------------------------------------
-if [ -n "${ADMIN_USER:-}" ]; then
-  if ! id "$ADMIN_USER" > /dev/null 2>&1; then
-    say "user $ADMIN_USER"
-    adduser --disabled-password --gecos "" "$ADMIN_USER" > /dev/null
-    install -d -m 0700 -o "$ADMIN_USER" -g "$ADMIN_USER" "/home/$ADMIN_USER/.ssh"
-    install -m 0600 -o "$ADMIN_USER" -g "$ADMIN_USER" /root/.ssh/authorized_keys "/home/$ADMIN_USER/.ssh/authorized_keys"
-  fi
-  usermod -aG sudo,headscale "$ADMIN_USER"
-  echo "$ADMIN_USER ALL=(ALL) NOPASSWD: ALL" > "/etc/sudoers.d/$ADMIN_USER"
-  chmod 0440 "/etc/sudoers.d/$ADMIN_USER"
+# --- 5. the administrator login: ssh by key only, sudo by password ------------------------
+if ! id "$ADMIN_USER" > /dev/null 2>&1; then
+  say "user $ADMIN_USER"
+  adduser --disabled-password --gecos "" "$ADMIN_USER" > /dev/null
+  install -d -m 0700 -o "$ADMIN_USER" -g "$ADMIN_USER" "/home/$ADMIN_USER/.ssh"
+  install -m 0600 -o "$ADMIN_USER" -g "$ADMIN_USER" /root/.ssh/authorized_keys "/home/$ADMIN_USER/.ssh/authorized_keys"
 fi
+usermod -aG sudo,headscale "$ADMIN_USER"
+rm -f "/etc/sudoers.d/$ADMIN_USER"              # sudo asks for the password
+if [ -n "${ADMIN_PASSWORD:-}" ]; then
+  echo "$ADMIN_USER:$ADMIN_PASSWORD" | chpasswd
+fi
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/robotont.conf
+systemctl reload ssh
 
 say "done. Check: curl $(awk '/^server_url:/ {print $2}' /etc/headscale/config.yaml)/health"
