@@ -132,9 +132,9 @@ A Headscale user owns devices. One per person for their laptop, and `robotont` f
 device of the fleet: the robots, the management host, CI runners.
 
 ```
-headscale users create leonid
+headscale users create <person>
 headscale users create robotont
-headscale preauthkeys create --user leonid --expiration 1h                                # one laptop, once
+headscale preauthkeys create --user <person> --expiration 1h                              # one laptop, once
 headscale preauthkeys create --user robotont --reusable --expiration 1y --tags tag:robot
 ```
 
