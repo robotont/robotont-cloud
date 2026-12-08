@@ -172,4 +172,6 @@ sudo tailscale up --login-server https://vpn.robotont.eu --authkey <key>
 
 Devices then reach each other by name: `ping robotont-7` works from any network.
 `headscale nodes list` shows every device; `headscale nodes delete -i <id>` removes one.
-The key commands take the user's numeric id, which `headscale users list` shows.
+The key commands take the user's numeric id, which `headscale users list` shows;
+`headscale preauthkeys list` shows the keys and `headscale preauthkeys expire --id <id>` turns
+one off (a joined device stays joined; keys cannot be deleted, only expired).
