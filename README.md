@@ -48,8 +48,21 @@ Until the nameservers have changed, the droplet can be tested by its public addr
 
 ## 2. Create the droplet
 
-In DigitalOcean: Create, Droplets. Region close to Estonia (Frankfurt), Ubuntu 24.04, the
-smallest size, your ssh key as the login, hostname `vpn`. No extra options are needed.
+In DigitalOcean: Create, Droplets. Region close to Estonia (Amsterdam or Frankfurt), Ubuntu
+24.04, the smallest size, your ssh key as the login, hostname `vpn`.
+
+Steps 3 to 5 below are what `setup.sh` does. Paste the content of `cloud-init.yaml` into the
+"User data" field when creating the droplet, and they run by themselves at the first boot; or
+run the script on an existing droplet:
+
+```
+ssh root@<droplet>
+curl -fsSL https://raw.githubusercontent.com/robotont/robotont-cloud/main/setup.sh | ADMIN_USER=leonid bash
+```
+
+`ADMIN_USER` creates that login with root's ssh keys, sudo without a password and the
+`headscale` group, so that root is not needed afterwards. The script can be run again at any
+time; it only changes what differs.
 
 ## 3. Firewall
 

@@ -1,0 +1,6 @@
+#cloud-config
+# DigitalOcean "User data" for a new droplet: runs setup.sh from this repository at first boot.
+# Paste this file into the User data field when creating the droplet; the droplet is ready a
+# few minutes after it starts. ADMIN_USER: the login to create next to root (optional).
+runcmd:
+  - [bash, -c, "curl -fsSL https://raw.githubusercontent.com/robotont/robotont-cloud/main/setup.sh | ADMIN_USER=leonid bash"]
