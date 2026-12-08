@@ -14,7 +14,7 @@ up. The jobs that manage the robots live in
 | Name | `cloud` |
 | Size | 1 vCPU, 512 MB, the smallest; Headscale needs a few tens of MB |
 | Image | Ubuntu 24.04 LTS |
-| Public names | `cloud.robotont.eu` (the machine, ssh), `vpn.robotont.eu` (the VPN) |
+| Public names | `vpn.robotont.eu` (the VPN); the machine itself answers as `robotont.eu` (ssh) |
 | Runs | Caddy on 80 and 443 with the certificates from Let's Encrypt; Headscale behind it |
 | Open ports | 22 (ssh), 80 and 443 (Caddy) |
 
@@ -43,7 +43,6 @@ In the DigitalOcean zone, three records, all with the droplet's public address:
 
 | Type | Name | For |
 |---|---|---|
-| A | `cloud` | the machine (ssh) |
 | A | `vpn` | the VPN (Headscale behind Caddy) |
 | A | `@` | the redirect of `robotont.eu` |
 | A | `www` | the redirect of `www.robotont.eu` |
