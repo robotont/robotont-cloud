@@ -1,5 +1,6 @@
 #!/bin/bash
-# Sets up the VPN droplet: updates, swap, firewall, Headscale with this repository's config.
+# Sets up the VPN droplet: updates, swap, firewall, Headscale and Caddy with this repository's
+# configuration files.
 # Run as root on a fresh Ubuntu 24.04 droplet, from a checkout of this repository
 # (`sudo ./setup.sh`) or with nothing checked out (`curl -fsSL <raw url>/setup.sh | sudo bash`;
 # the config is then downloaded from the same place). Safe to run again: every step checks
@@ -23,7 +24,7 @@ say() { echo "setup: $*"; }
 say "updates"
 apt-get update -q
 apt-get -y -q upgrade
-apt-get -y -q install curl ufw
+apt-get -y -q install curl ufw caddy
 
 # --- 2. swap: 1 GB, so that 512 MB never runs out during an upgrade ------------------------
 if [ ! -f /swapfile ]; then
@@ -33,11 +34,12 @@ fi
 grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 swapon --show | grep -q /swapfile || swapon /swapfile
 
-# --- 3. firewall: ssh and HTTPS only -------------------------------------------------------
+# --- 3. firewall: ssh, HTTP and HTTPS -------------------------------------------------------
 say "firewall"
 ufw default deny incoming > /dev/null
 ufw default allow outgoing > /dev/null
 ufw allow 22/tcp > /dev/null
+ufw allow 80/tcp > /dev/null
 ufw allow 443/tcp > /dev/null
 ufw --force enable > /dev/null
 
@@ -74,5 +76,18 @@ if [ -n "${ADMIN_PASSWORD:-}" ]; then
 fi
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/robotont.conf
 systemctl reload ssh
+
+# --- 6. caddy: certificates for every name, the VPN name goes to headscale ---------------
+say "caddy"
+if [ -n "$HERE" ] && [ -f "$HERE/caddy/Caddyfile" ]; then
+  install -m 0644 -o root -g root "$HERE/caddy/Caddyfile" /etc/caddy/Caddyfile
+else
+  curl -fsSL -o /etc/caddy/Caddyfile "$REPO_RAW/caddy/Caddyfile"
+fi
+caddy validate --config /etc/caddy/Caddyfile > /dev/null
+systemctl enable -q caddy
+systemctl restart caddy
+sleep 2
+say "caddy: $(systemctl is-active caddy)"
 
 say "done. Check: curl $(awk '/^server_url:/ {print $2}' /etc/headscale/config.yaml)/health"

@@ -15,11 +15,12 @@ up. The jobs that manage the robots live in
 | Size | 1 vCPU, 512 MB, the smallest; Headscale needs a few tens of MB |
 | Image | Ubuntu 24.04 LTS |
 | Public name | `cloud.robotont.eu` |
-| Runs | Headscale, with its own HTTPS certificate from Let's Encrypt |
-| Open ports | 22 (ssh), 443 (Headscale) |
+| Runs | Caddy on 80 and 443 with the certificates from Let's Encrypt; Headscale behind it |
+| Open ports | 22 (ssh), 80 and 443 (Caddy) |
 
 Nothing else runs on it. The robots' traffic never passes through it: Headscale only tells
-the devices where the others are.
+the devices where the others are. Caddy also answers `robotont.eu` and `www.robotont.eu`
+with a redirect to `https://robotont.ut.ee`, the project's web site at the university.
 
 ## 1. Domain and DNS
 
@@ -38,11 +39,13 @@ If the domain has DNSSEC switched on at the registrar, switch it off first; a do
 DNSSEC cannot move to nameservers that do not hold its keys. The change takes up to a day to
 spread.
 
-In the DigitalOcean zone, one record:
+In the DigitalOcean zone, three records, all with the droplet's public address:
 
-| Type | Name | Value |
+| Type | Name | For |
 |---|---|---|
-| A | `cloud` | the droplet's public address |
+| A | `cloud` | Headscale |
+| A | `@` | the redirect of `robotont.eu` |
+| A | `www` | the redirect of `www.robotont.eu` |
 
 Until the nameservers have changed, the droplet can be tested by its public address.
 
@@ -51,7 +54,7 @@ Until the nameservers have changed, the droplet can be tested by its public addr
 In DigitalOcean: Create, Droplets. Region close to Estonia (Amsterdam or Frankfurt), Ubuntu
 24.04, the smallest size, your ssh key as the login, hostname `cloud`.
 
-Steps 3 to 5 below are what `setup.sh` does. Paste the content of `cloud-init.yaml` into the
+Steps 3 to 6 below are what `setup.sh` does. Paste the content of `cloud-init.yaml` into the
 "User data" field when creating the droplet, and they run by themselves at the first boot; or
 run the script on an existing droplet:
 
@@ -73,6 +76,7 @@ droplet:
 | Direction | Protocol | Port | Source |
 |---|---|---|---|
 | Inbound | TCP | 22 | your own addresses, or all until the VPN works |
+| Inbound | TCP | 80 | all |
 | Inbound | TCP | 443 | all |
 | Outbound | all | all | all |
 
@@ -82,6 +86,7 @@ And on the droplet itself:
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 sudo ufw enable
 ```
@@ -112,21 +117,37 @@ sudo install -m 0644 -o root -g root headscale/config.yaml /etc/headscale/config
 sudo systemctl enable --now headscale
 ```
 
-Headscale asks Let's Encrypt for the certificate of `cloud.robotont.eu` by itself, on port 443,
-as soon as the name resolves to the droplet. Check:
-
-```
-curl https://cloud.robotont.eu/health
-```
-
-The answer is `{"status":"pass"}`.
+Headscale listens on localhost only (port 8080, plain HTTP); Caddy, the next step, is the
+front door.
 
 ### Administer
 
 The Headscale command line talks to a socket owned by the `headscale` group; the login
 `robotont` is a member, so `headscale users list` works without sudo.
 
-## 6. Users and keys
+## 6. Caddy
+
+Caddy holds the HTTPS certificates of all three names, gets and renews them from Let's Encrypt
+by itself (ports 80 and 443 must be open), passes `cloud.robotont.eu` on to Headscale, and
+sends `robotont.eu` and `www.robotont.eu` to the project site.
+
+```
+sudo apt install caddy
+sudo install -m 0644 -o root -g root caddy/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl enable --now caddy && sudo systemctl restart caddy
+```
+
+Caddy needs the names to resolve to the droplet before it can get the certificates (the first
+minute after a restart may show errors in `journalctl -u caddy` until then). Check:
+
+```
+curl https://cloud.robotont.eu/health
+curl -sI https://robotont.eu | head -2
+```
+
+The first answers `{"status":"pass"}`, the second `301` and `https://robotont.ut.ee/`.
+
+## 7. Users and keys
 
 A Headscale user owns devices. One per person for their laptop, and `robotont` for every
 device of the fleet: the robots, the management host, CI runners.
@@ -141,7 +162,7 @@ headscale preauthkeys create --user <robotont id> --reusable --expiration 1y --t
 The key for `robotont` is a secret: it goes into `server/.env` of robotont-management, nowhere
 else.
 
-## 7. Join a device
+## 8. Join a device
 
 On the device, with the Tailscale client installed:
 

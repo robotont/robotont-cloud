@@ -1,0 +1,10 @@
+# Caddy on the droplet: holds the HTTPS certificates of all names and passes the VPN name on
+# to Headscale, which listens on localhost. Copy to /etc/caddy/Caddyfile (README, step 6).
+cloud.robotont.eu {
+	reverse_proxy 127.0.0.1:8080
+}
+
+# The short domain has no content of its own: it sends the browser to the project site.
+robotont.eu, www.robotont.eu {
+	redir https://robotont.ut.ee{uri} permanent
+}
