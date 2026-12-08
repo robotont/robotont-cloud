@@ -14,7 +14,7 @@ up. The jobs that manage the robots live in
 | Name | `cloud` |
 | Size | 1 vCPU, 512 MB, the smallest; Headscale needs a few tens of MB |
 | Image | Ubuntu 24.04 LTS |
-| Public name | `cloud.robotont.eu` |
+| Public names | `cloud.robotont.eu` (the machine, ssh), `vpn.robotont.eu` (the VPN) |
 | Runs | Caddy on 80 and 443 with the certificates from Let's Encrypt; Headscale behind it |
 | Open ports | 22 (ssh), 80 and 443 (Caddy) |
 
@@ -43,7 +43,8 @@ In the DigitalOcean zone, three records, all with the droplet's public address:
 
 | Type | Name | For |
 |---|---|---|
-| A | `cloud` | Headscale |
+| A | `cloud` | the machine (ssh) |
+| A | `vpn` | the VPN (Headscale behind Caddy) |
 | A | `@` | the redirect of `robotont.eu` |
 | A | `www` | the redirect of `www.robotont.eu` |
 
@@ -128,7 +129,7 @@ The Headscale command line talks to a socket owned by the `headscale` group; the
 ## 6. Caddy
 
 Caddy holds the HTTPS certificates of all three names, gets and renews them from Let's Encrypt
-by itself (ports 80 and 443 must be open), passes `cloud.robotont.eu` on to Headscale, and
+by itself (ports 80 and 443 must be open), passes `vpn.robotont.eu` on to Headscale, and
 sends `robotont.eu` and `www.robotont.eu` to the project site.
 
 ```
@@ -141,7 +142,7 @@ Caddy needs the names to resolve to the droplet before it can get the certificat
 minute after a restart may show errors in `journalctl -u caddy` until then). Check:
 
 ```
-curl https://cloud.robotont.eu/health
+curl https://vpn.robotont.eu/health
 curl -sI https://robotont.eu | head -2
 ```
 
@@ -167,7 +168,7 @@ else.
 On the device, with the Tailscale client installed:
 
 ```
-sudo tailscale up --login-server https://cloud.robotont.eu --authkey <key>
+sudo tailscale up --login-server https://vpn.robotont.eu --authkey <key>
 ```
 
 Devices then reach each other by name: `ping robotont-7` works from any network.

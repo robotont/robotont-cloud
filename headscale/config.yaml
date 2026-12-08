@@ -1,9 +1,9 @@
-# Headscale on the droplet cloud.robotont.eu: the VPN control server of the fleet. It listens
+# Headscale on the droplet (vpn.robotont.eu): the VPN control server of the fleet. It listens
 # on localhost; Caddy in front holds the certificate and passes the requests on.
 # Copy to /etc/headscale/config.yaml and restart headscale (README, step 5).
 # Settings that differ from the package default are marked "<-".
 ---
-server_url: https://cloud.robotont.eu              # <-
+server_url: https://vpn.robotont.eu                # <-
 listen_addr: 127.0.0.1:8080                      # <- plain HTTP, for Caddy only
 metrics_listen_addr: 127.0.0.1:9090
 grpc_listen_addr: 127.0.0.1:50443
