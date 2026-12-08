@@ -134,8 +134,8 @@ device of the fleet: the robots, the management host, CI runners.
 ```
 headscale users create <person>
 headscale users create robotont
-headscale preauthkeys create --user <person> --expiration 1h                              # one laptop, once
-headscale preauthkeys create --user robotont --reusable --expiration 1y --tags tag:robot
+headscale preauthkeys create --user <person id> --expiration 1h                              # one laptop, once
+headscale preauthkeys create --user <robotont id> --reusable --expiration 1y --tags tag:robot
 ```
 
 The key for `robotont` is a secret: it goes into `server/.env` of robotont-management, nowhere
@@ -151,3 +151,4 @@ sudo tailscale up --login-server https://vpn.robotont.eu --authkey <key>
 
 Devices then reach each other by name: `ping robotont-7` works from any network.
 `headscale nodes list` shows every device; `headscale nodes delete -i <id>` removes one.
+The key commands take the user's numeric id, which `headscale users list` shows.
