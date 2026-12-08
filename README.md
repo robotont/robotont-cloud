@@ -1,0 +1,144 @@
+# robotont-cloud
+
+The cloud part of the Robotont fleet: one small server on DigitalOcean that runs the VPN
+control server. Robots, laptops and the management host join that VPN and reach each other by
+name from any network. This repository holds the state of that server and the steps to set it
+up. The jobs that manage the robots live in
+[robotont-management](https://github.com/robotont/robotont-management).
+
+## The machine
+
+| | |
+|---|---|
+| Provider | DigitalOcean, droplet |
+| Name | `vpn` |
+| Size | 1 vCPU, 512 MB, the smallest; Headscale needs a few tens of MB |
+| Image | Ubuntu 24.04 LTS |
+| Public name | `vpn.robotont.eu` |
+| Runs | Headscale, with its own HTTPS certificate from Let's Encrypt |
+| Open ports | 22 (ssh), 443 (Headscale) |
+
+Nothing else runs on it. The robots' traffic never passes through it: Headscale only tells
+the devices where the others are.
+
+## 1. Domain and DNS
+
+`robotont.eu` is the fleet's domain. Its DNS zone lives in DigitalOcean (Networking, Domains),
+so that the records of the cloud machines sit next to them.
+
+At the registrar of the domain, set the nameservers to:
+
+```
+ns1.digitalocean.com
+ns2.digitalocean.com
+ns3.digitalocean.com
+```
+
+If the domain has DNSSEC switched on at the registrar, switch it off first; a domain with
+DNSSEC cannot move to nameservers that do not hold its keys. The change takes up to a day to
+spread.
+
+In the DigitalOcean zone, one record:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `vpn` | the droplet's public address |
+
+Until the nameservers have changed, the droplet can be tested by its public address.
+
+## 2. Create the droplet
+
+In DigitalOcean: Create, Droplets. Region close to Estonia (Frankfurt), Ubuntu 24.04, the
+smallest size, your ssh key as the login, hostname `vpn`. No extra options are needed.
+
+## 3. Firewall
+
+Two layers, same rules. In DigitalOcean (Networking, Firewalls) create a firewall for the
+droplet:
+
+| Direction | Protocol | Port | Source |
+|---|---|---|---|
+| Inbound | TCP | 22 | your own addresses, or all until the VPN works |
+| Inbound | TCP | 443 | all |
+| Outbound | all | all | all |
+
+And on the droplet itself:
+
+```
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
+
+Once your laptop is on the VPN, limit port 22 to your VPN address, so that ssh is not reachable
+from the Internet at all.
+
+## 4. First login
+
+Updates and a swap file, so that 512 MB never runs out during an upgrade:
+
+```
+sudo apt update && sudo apt -y upgrade
+sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+## 5. Headscale
+
+Install the package and this repository's configuration:
+
+```
+version=0.29.8
+arch=$(dpkg --print-architecture)
+curl -fL -o headscale.deb "https://github.com/juanfont/headscale/releases/download/v${version}/headscale_${version}_linux_${arch}.deb"
+sudo apt install ./headscale.deb
+sudo install -m 0644 -o root -g root headscale/config.yaml /etc/headscale/config.yaml
+sudo systemctl enable --now headscale
+```
+
+Headscale asks Let's Encrypt for the certificate of `vpn.robotont.eu` by itself, on port 443,
+as soon as the name resolves to the droplet. Check:
+
+```
+curl https://vpn.robotont.eu/health
+```
+
+The answer is `{"status":"pass"}`.
+
+### Administer without sudo
+
+The command line talks to a socket owned by the `headscale` group. An administrator is a
+member of that group, nothing more:
+
+```
+sudo usermod -aG headscale <login>      # log out and in again
+headscale users list
+```
+
+## 6. Users and keys
+
+A Headscale user owns devices. One per person for their laptop, and `robotont` for every
+device of the fleet: the robots, the management host, CI runners.
+
+```
+headscale users create leonid
+headscale users create robotont
+headscale preauthkeys create --user leonid --expiration 1h                                # one laptop, once
+headscale preauthkeys create --user robotont --reusable --expiration 1y --tags tag:robot
+```
+
+The key for `robotont` is a secret: it goes into `server/.env` of robotont-management, nowhere
+else.
+
+## 7. Join a device
+
+On the device, with the Tailscale client installed:
+
+```
+sudo tailscale up --login-server https://vpn.robotont.eu --authkey <key>
+```
+
+Devices then reach each other by name: `ping robotont-7` works from any network.
+`headscale nodes list` shows every device; `headscale nodes delete -i <id>` removes one.

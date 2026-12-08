@@ -1,0 +1,97 @@
+# Headscale on the droplet vpn.robotont.eu: the VPN control server of the fleet.
+# Copy to /etc/headscale/config.yaml and restart headscale (README, step 5).
+# Settings that differ from the package default are marked "<-".
+---
+server_url: https://vpn.robotont.eu              # <-
+listen_addr: 0.0.0.0:443                         # <- HTTPS served by Headscale itself
+metrics_listen_addr: 127.0.0.1:9090
+grpc_listen_addr: 127.0.0.1:50443
+grpc_allow_insecure: false
+trusted_proxies: []
+
+noise:
+  private_key_path: /var/lib/headscale/noise_private.key
+
+prefixes:
+  v4: 100.64.0.0/10
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+
+derp:
+  server:
+    enabled: false                               # Tailscale's public relays are enough
+    region_id: 999
+    region_code: "headscale"
+    region_name: "Headscale Embedded DERP"
+    verify_clients: true
+    stun_listen_addr: "0.0.0.0:3478"
+    private_key_path: /var/lib/headscale/derp_server_private.key
+    automatically_add_embedded_derp_region: true
+  urls:
+    - https://controlplane.tailscale.com/derpmap/default
+  paths: []
+  auto_update_enabled: true
+  update_frequency: 3h
+
+disable_check_updates: true                      # <-
+
+node:
+  expiry: 0                                      # a device stays registered until removed by hand
+  ephemeral:
+    inactivity_timeout: 30m
+  routes:
+    ha:
+      probe_interval: 10s
+      probe_timeout: 5s
+
+database:
+  type: sqlite
+  debug: false
+  gorm:
+    prepare_stmt: true
+    parameterized_queries: true
+    skip_err_record_not_found: true
+    slow_threshold: 1000
+  sqlite:
+    path: /var/lib/headscale/db.sqlite
+    write_ahead_log: true
+    wal_autocheckpoint: 1000
+
+# The certificate from Let's Encrypt, obtained and renewed by Headscale on port 443.
+acme_url: https://acme-v02.api.letsencrypt.org/directory
+acme_email: ""                                   # <- an address that gets the expiry mails
+tls_letsencrypt_hostname: vpn.robotont.eu        # <-
+tls_letsencrypt_cache_dir: /var/lib/headscale/cache
+tls_letsencrypt_challenge_type: TLS-ALPN-01      # <- on 443; port 80 stays closed
+tls_letsencrypt_listen: ":http"
+tls_cert_path: ""
+tls_key_path: ""
+
+log:
+  level: info
+  format: text
+
+policy:
+  mode: file
+  path: ""                                       # no access rules yet: every device reaches every device
+
+dns:
+  magic_dns: true
+  base_domain: robotont.internal                 # <- robotont-7.robotont.internal; must differ from server_url
+  override_local_dns: false                      # <- devices keep their own DNS; the VPN names come on top
+  nameservers:
+    global: []
+    split: {}
+  search_domains:
+    - robotont.internal                          # <- so that "robotont-7" alone resolves
+  extra_records: []
+
+unix_socket: /var/run/headscale/headscale.sock
+unix_socket_permission: "0770"                   # the headscale group administers; no sudo needed
+
+logtail:
+  enabled: false
+taildrop:
+  enabled: true
+auto_update:
+  enabled: false
